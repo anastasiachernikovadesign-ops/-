@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Урожай возможностей — интерактивная тетрадь</title>
+  <style>
+    :root{
+      --bg:#f6f2e8; --panel:#fffdf7; --text:#243126; --muted:#6f766f;
+      --accent:#61795d; --accent2:#c5a35a; --border:#ded8c9; --danger:#9a4c4c;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    .wrap{max-width:900px;margin:auto;padding:18px}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:20px;margin-bottom:16px}
+    h1,h2,h3{margin-top:0}
+    h1{font-size:clamp(28px,6vw,48px)}
+    .muted{color:var(--muted)}
+    .badge{display:inline-block;padding:6px 10px;border-radius:999px;background:#e8eee5;font-size:13px}
+    label{display:block;margin:14px 0 6px;font-weight:600}
+    input[type=text],input[type=date],input[type=number],textarea{
+      width:100%;padding:12px;border:1px solid var(--border);border-radius:12px;background:white;color:var(--text);font:inherit
+    }
+    textarea{min-height:100px;resize:vertical}
+    button{border:0;border-radius:12px;padding:12px 16px;font:inherit;font-weight:700;cursor:pointer}
+    .primary{background:var(--accent);color:white}.secondary{background:#ece8dc;color:var(--text)}
+    .danger{background:transparent;border:1px solid #d5b1b1;color:var(--danger)}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+    .progress{height:10px;background:#e5e0d4;border-radius:99px;overflow:hidden}.progress>div{height:100%;background:var(--accent);width:0}
+    .tabs{display:flex;gap:7px;overflow:auto;padding-bottom:8px}.tab{min-width:42px;background:white;border:1px solid var(--border)}
+    .tab.active{background:var(--accent);color:white}.tab.done:before{content:"✓ "}
+    .question{padding:14px;border:1px solid var(--border);border-radius:14px;margin:12px 0}
+    .ratingline{display:flex;justify-content:space-between;gap:10px}.rating{font-weight:700;color:var(--accent)}
+    input[type=range]{width:100%}
+    .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .hidden{display:none!important}
+    .notice{padding:12px 14px;border-left:4px solid var(--accent2);background:#f5edda;border-radius:8px;margin:14px 0}
+    @media(max-width:650px){.grid{grid-template-columns:1fr}.wrap{padding:10px}.card{padding:16px}}
+    @media print{
+      body{background:white}.no-print{display:none!important}.card{border:0;padding:0}.wrap{max-width:none}
+      .print-page{page-break-before:always}
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="card">
+    <span class="badge">Интерактивная рабочая тетрадь</span>
+    <h1>Урожай возможностей</h1>
+    <p class="muted">Деньги · внутренние ценности · ресурсы · новый цикл</p>
+    <div class="progress"><div id="progressBar"></div></div>
+    <p id="progressText" class="muted">0 из 10 шагов</p>
+  </header>
+
+  <section id="intro" class="card">
+    <h2>Перед началом</h2>
+    <p class="muted">Ответы автоматически сохраняются по ходу заполнения. После перезагрузки страницы можно продолжить с того же места.</p>
+    <label>Имя</label><input id="name" type="text" placeholder="Как к вам обращаться?">
+    <label>Дата начала</label><input id="date" type="date">
+    <label>Мой главный запрос</label><textarea id="request" placeholder="Что вы хотите изменить или получить благодаря этой работе?"></textarea>
+    <div class="actions">
+      <button id="start" class="primary">Начать / продолжить</button>
+      <button id="resetTop" class="danger">Начать заново</button>
+    </div>
+  </section>
+
+  <main id="work" class="hidden">
+    <div class="card no-print">
+      <div id="tabs" class="tabs"></div>
+    </div>
+    <section class="card">
+      <div id="kicker" class="badge"></div>
+      <h2 id="title" style="margin-top:12px"></h2>
+      <p id="introText" class="muted"></p>
+      <div id="content"></div>
+      <div class="actions no-print">
+        <button id="prev" class="secondary">Назад</button>
+        <button id="done" class="secondary">Отметить выполненным</button>
+        <button id="next" class="primary">Следующий шаг</button>
+      </div>
+      <p id="saved" class="muted no-print"></p>
+    </section>
+    <section id="finish" class="card hidden">
+      <h2>Ваш урожай собран</h2>
+      <p>Все ответы сохранены на этом устройстве. Ниже можно сформировать итоговую версию и сохранить её как PDF.</p>
+      <div class="notice"><b>Как получить PDF:</b> нажмите «Скачать / сохранить PDF». Откроется системное окно печати. На iPhone выберите предпросмотр → «Поделиться» → «Сохранить в Файлы»; на компьютере — «Сохранить как PDF».</div>
+      <div class="actions no-print">
+        <button id="pdf" class="primary">Скачать / сохранить PDF</button>
+        <button id="resetBottom" class="danger">Начать заново</button>
+      </div>
+    </section>
+  </main>
+
+  <section id="printReport" class="hidden"></section>
+</div>
+
+<script>
+const STORAGE_KEY = "urozhay_vozmozhnostey_v2";
+// Ссылка веб-приложения Google Apps Script (Развернуть → Веб-приложение). Пока пусто — ответы копятся только локально.
+const SUBMIT_URL = "https://script.google.com/macros/s/AKfycbzC-AmvIJSbZWuiQ-pmnytC_niHOuTb9gZFmqec98WipNfwjGLdUw5ub8V4Wr_4yi3fBg/exec";
+
+const steps = [
+ {k:"Стартовая диагностика",t:"Моя Точка А",d:"Оцените каждое утверждение от 0 до 10.",type:"ratings",q:[
+ "Спокойно смотрю на деньги, доходы и расходы.","Чувствую внутреннюю опору, даже если доход меняется.",
+ "Вижу и признаю свои результаты, способности и ценность.","Понимаю, какие денежные правила влияют на мои решения.",
+ "Принимаю деньги, подарки, помощь и достойную оплату.","Могу говорить о деньгах, называть цену и просить оплату.",
+ "Разрешаю себе хотеть большего без чувства вины.","Замечаю людей, идеи и возможности рядом.",
+ "Могу действовать без ощущения полной уверенности.","Моя ценность не определяется суммой дохода."]},
+ {k:"Практика 1 · Карта результатов",t:"Мой урожай",d:"Запишите результаты, изменения, людей, деньги и опыт.",type:"text",q:["Я сама","Люди","Деньги и дело","Дом","Опыт и перемены"]},
+ {k:"Практика 1 · Принятие урожая",t:"Семь главных плодов",d:"Формулируйте через «Я сделала…», «Я попробовала…», «Я справилась…».",type:"text",q:["1. Мой плод","2. Мой плод","3. Мой плод","4. Мой плод","5. Мой плод","6. Мой плод","7. Мой плод","Мой следующий урожай"]},
+ {k:"Практика 2 · Автоматические мысли",t:"Мои правила про деньги",d:"Продолжите фразы быстро, не стараясь дать правильный ответ.",type:"text",q:[
+ "Деньги — это…","Чтобы хорошо зарабатывать, нужно…","Богатые люди — это…","Если у меня будет много денег, то…",
+ "Когда я трачу деньги на себя, я…","Просить достойную оплату — это…","Большие деньги могут привести к…",
+ "В нашей семье деньги всегда…","Мне трудно зарабатывать больше, потому что…","Я могла бы зарабатывать больше, если бы…"]},
+ {k:"Практика 2 · Проверка и действие",t:"От старого правила к новой опоре",d:"Выберите одно денежное правило и исследуйте его.",type:"text",q:[
+ "Старое правило","Откуда оно могло прийти?","Всегда ли это правда?","Какую цену я за него плачу?",
+ "Что я из-за него избегаю?","Новая реалистичная опора","Действие на 7 дней"]},
+ {k:"Практика 3 · Интуитивный выбор",t:"Мой ресурс изобилия",d:"Выберите слово, которое сейчас отзывается сильнее всего.",type:"resource",options:["Создавать","Управлять","Принимать","Хотеть","Видеть","Сиять","Расширяться"],q:["Моё сопротивление","Мой следующий шаг","Моё действие на 7 дней"]},
+ {k:"Бонус · Символический ориентир",t:"Денежный код",d:"Введите дату рождения. Расчёт используется как символический повод для размышления, а не финансовый прогноз.",type:"code",q:["Мой личный смысл этого кода"]},
+ {k:"Практика 4 · Пять карт",t:"Дверь, которую я не замечаю",d:"Посмотрите на запрос через пять позиций.",type:"text",q:[
+ "Состояние — из какого состояния я смотрю?","Возможность — что могу не замечать?","Препятствие — почему прохожу мимо?",
+ "Ресурс — какая способность поможет?","Первый шаг — что сделаю за 72 часа?","Если бы я имела право попробовать, какую возможность рассмотрела бы?"]},
+ {k:"Практика 5 · Графическая карта",t:"Поле моих ресурсов",d:"Дополните круги своими словами.",type:"text",q:[
+ "Какое состояние я хочу создать?","Внутренние ресурсы","Внешние ресурсы","Что я могу создать","Что я могу принять","Что мне сейчас мешает","Одно действие, соединяющее меня с нужным ресурсом"]},
+ {k:"Финальное закрепление",t:"Четыре части урожая",d:"Подведите итог.",type:"text",q:[
+ "Беру себе — что я признаю своим?","Сохраняю — что хорошо уже укоренено?","Делюсь — чем могу поделиться без ущерба?","Сею — что хочу приумножить?","Моё действие и дата"]}
+];
+
+let state = load() || {current:0,completed:Array(steps.length).fill(false),profile:{name:"",date:"",request:""},answers:{}};
+
+function load(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY))}catch(e){return null}}
+function save(){
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
+  const s=document.getElementById("saved"); if(s){s.textContent="Сохранено автоматически ✓";setTimeout(()=>s.textContent="",1200)}
+  scheduleSync();
+}
+
+function ensureVisitorId(){
+  if(!state.visitorId){state.visitorId="v"+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
+  return state.visitorId;
+}
+let syncTimer=null;
+function scheduleSync(){
+  if(!SUBMIT_URL)return;
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(syncNow,1500);
+}
+function syncNow(){
+  if(!SUBMIT_URL)return;
+  const n=state.completed.filter(Boolean).length;
+  const payload={
+    id:ensureVisitorId(),
+    name:state.profile.name||"",
+    date:state.profile.date||"",
+    request:state.profile.request||"",
+    progress:`${n} из ${steps.length} (${Math.round(n/steps.length*100)}%)`,
+    report:buildTextReport()
+  };
+  fetch(SUBMIT_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)}).catch(()=>{});
+}
+function buildTextReport(){
+  const lines=[];
+  lines.push("Имя: "+(state.profile.name||"Не указано"));
+  lines.push("Дата начала: "+(state.profile.date||"Не указана"));
+  lines.push("Главный запрос: "+(state.profile.request||"Нет ответа"));
+  steps.forEach((s,i)=>{
+    lines.push("");
+    lines.push("== "+s.k+" — "+s.t+" ==");
+    if(s.type==="ratings"){s.q.forEach((q,j)=>lines.push(q+": "+answerFor(i,j)+"/10"))}
+    else if(s.type==="resource"){
+      lines.push("Выбранный ресурс: "+(state.answers[A(i,"choice")]||"Нет ответа"));
+      s.q.forEach((q,j)=>lines.push(q+": "+answerFor(i,j)));
+    }else if(s.type==="code"){
+      lines.push("Денежный код: "+(state.answers[A(i,"result")]||"Не рассчитан"));
+      s.q.forEach((q,j)=>lines.push(q+": "+answerFor(i,j)));
+    }else{s.q.forEach((q,j)=>lines.push(q+": "+answerFor(i,j)))}
+  });
+  return lines.join("\n");
+}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function A(i,j){return `s${i}_${j}`}
+
+const nameEl=document.getElementById("name"),dateEl=document.getElementById("date"),requestEl=document.getElementById("request");
+nameEl.value=state.profile.name||""; requestEl.value=state.profile.request||"";
+dateEl.value=state.profile.date || new Date().toISOString().slice(0,10);
+
+[nameEl,dateEl,requestEl].forEach(el=>el.addEventListener("input",()=>{
+ state.profile={name:nameEl.value,date:dateEl.value,request:requestEl.value};save();
+}));
+
+document.getElementById("start").onclick=()=>{
+ state.profile={name:nameEl.value,date:dateEl.value,request:requestEl.value};save();
+ document.getElementById("intro").classList.add("hidden");document.getElementById("work").classList.remove("hidden");render();
+};
+if(localStorage.getItem(STORAGE_KEY)){
+ document.getElementById("intro").querySelector("p").innerHTML="Найдены сохранённые ответы. Нажмите <b>«Начать / продолжить»</b>, чтобы вернуться к работе.";
+}
+
+function render(){
+ const s=steps[state.current];
+ document.getElementById("kicker").textContent=s.k;
+ document.getElementById("title").textContent=s.t;
+ document.getElementById("introText").textContent=s.d;
+ let h="";
+ if(s.type==="ratings"){
+   h=s.q.map((q,j)=>{let v=state.answers[A(state.current,j)]??5;return `<div class="question"><div class="ratingline"><span>${esc(q)}</span><span class="rating" id="rv${j}">${v}/10</span></div><input data-rate="${j}" type="range" min="0" max="10" value="${v}"></div>`}).join("");
+ }else if(s.type==="text"){
+   h=s.q.map((q,j)=>field(q,j)).join("");
+ }else if(s.type==="resource"){
+   let chosen=state.answers[A(state.current,"choice")]||"";
+   h=`<div class="question"><b>Мой выбранный ресурс</b><div class="grid">${s.options.map(o=>`<label style="font-weight:400"><input type="radio" name="resource" value="${o}" ${chosen===o?"checked":""}> ${o}</label>`).join("")}</div></div>`+
+   s.q.map((q,j)=>field(q,j)).join("");
+ }else if(s.type==="code"){
+   h=`<div class="grid">
+   ${num("День рождения","day")}${num("Месяц","month")}${num("Год","year")}
+   </div><div class="actions"><button id="calc" class="secondary" type="button">Рассчитать</button></div>
+   <div id="codeResult" class="notice">${esc(state.answers[A(state.current,"result")]||"Введите дату рождения и нажмите «Рассчитать».")}</div>`+field(s.q[0],0);
+ }
+ document.getElementById("content").innerHTML=h;
+ bind();
+ document.getElementById("prev").disabled=state.current===0;
+ document.getElementById("done").textContent=state.completed[state.current]?"Снять отметку":"Отметить выполненным";
+ document.getElementById("next").textContent=state.current===steps.length-1?"Завершить":"Следующий шаг";
+ tabs();progress();
+}
+function field(q,j){return `<div class="question"><label>${esc(q)}</label><textarea data-text="${j}">${esc(state.answers[A(state.current,j)]||"")}</textarea></div>`}
+function num(label,key){return `<label>${label}<input data-num="${key}" type="number" value="${esc(state.answers[A(state.current,key)]||"")}"></label>`}
+
+function bind(){
+ document.querySelectorAll("[data-text]").forEach(x=>x.oninput=e=>{state.answers[A(state.current,e.target.dataset.text)]=e.target.value;save()});
+ document.querySelectorAll("[data-rate]").forEach(x=>x.oninput=e=>{let j=e.target.dataset.rate;state.answers[A(state.current,j)]=e.target.value;document.getElementById("rv"+j).textContent=e.target.value+"/10";save()});
+ document.querySelectorAll('input[name="resource"]').forEach(x=>x.onchange=e=>{state.answers[A(state.current,"choice")]=e.target.value;save()});
+ document.querySelectorAll("[data-num]").forEach(x=>x.oninput=e=>{state.answers[A(state.current,e.target.dataset.num)]=e.target.value;save()});
+ const c=document.getElementById("calc"); if(c)c.onclick=calcCode;
+}
+function calcCode(){
+ const vals=["day","month","year"].map(k=>state.answers[A(state.current,k)]);
+ if(vals.some(v=>!v)){document.getElementById("codeResult").textContent="Заполните день, месяц и год.";return}
+ const reduce=n=>{let v=String(n).split("").reduce((a,d)=>a+Number(d),0);while(v>9)v=String(v).split("").reduce((a,d)=>a+Number(d),0);return v};
+ const p=vals.map(reduce),total=reduce(p.reduce((a,b)=>a+b,0));
+ const r=`Ваш ориентир: ${p.join(" · ")} → ${total}`;
+ state.answers[A(state.current,"result")]=r;save();document.getElementById("codeResult").textContent=r;
+}
+function tabs(){
+ document.getElementById("tabs").innerHTML=steps.map((s,i)=>`<button class="tab ${i===state.current?"active":""} ${state.completed[i]?"done":""}" data-tab="${i}">${i+1}</button>`).join("");
+ document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{state.current=Number(b.dataset.tab);save();render()});
+}
+function progress(){
+ const n=state.completed.filter(Boolean).length,p=Math.round(n/steps.length*100);
+ document.getElementById("progressBar").style.width=p+"%";document.getElementById("progressText").textContent=`${n} из ${steps.length} шагов · ${p}%`;
+}
+document.getElementById("prev").onclick=()=>{if(state.current){state.current--;save();render()}};
+document.getElementById("done").onclick=()=>{state.completed[state.current]=!state.completed[state.current];save();render()};
+document.getElementById("next").onclick=()=>{
+ state.completed[state.current]=true;
+ if(state.current<steps.length-1){state.current++;save();render()}else{save();syncNow();progress();document.getElementById("finish").classList.remove("hidden");document.getElementById("finish").scrollIntoView({behavior:"smooth"})}
+};
+function resetAll(){
+ if(confirm("Удалить все сохранённые ответы и начать заново? Это действие нельзя отменить.")){localStorage.removeItem(STORAGE_KEY);location.reload()}
+}
+document.getElementById("resetTop").onclick=resetAll;document.getElementById("resetBottom").onclick=resetAll;
+
+function answerFor(i,j){return state.answers[A(i,j)] || "Нет ответа"}
+function buildReport(){
+ let h=`<div class="card"><h1>Урожай возможностей</h1><p><b>Имя:</b> ${esc(state.profile.name||"Не указано")}</p><p><b>Дата начала:</b> ${esc(state.profile.date||"Не указана")}</p><p><b>Главный запрос:</b><br>${esc(state.profile.request||"Нет ответа")}</p></div>`;
+ steps.forEach((s,i)=>{
+   h+=`<section class="card print-page"><div class="badge">${esc(s.k)}</div><h2 style="margin-top:12px">${esc(s.t)}</h2>`;
+   if(s.type==="ratings") s.q.forEach((q,j)=>h+=`<div class="question"><b>${esc(q)}</b><p>${esc(answerFor(i,j))} из 10</p></div>`);
+   else if(s.type==="resource"){
+     h+=`<div class="question"><b>Мой выбранный ресурс</b><p>${esc(state.answers[A(i,"choice")]||"Нет ответа")}</p></div>`;
+     s.q.forEach((q,j)=>h+=qa(q,answerFor(i,j)));
+   }else if(s.type==="code"){
+     h+=qa("Денежный код",state.answers[A(i,"result")]||"Не рассчитан");
+     s.q.forEach((q,j)=>h+=qa(q,answerFor(i,j)));
+   }else s.q.forEach((q,j)=>h+=qa(q,answerFor(i,j)));
+   h+="</section>";
+ });
+ return h;
+}
+function qa(q,a){return `<div class="question"><b>${esc(q)}</b><p style="white-space:pre-wrap">${esc(a)}</p></div>`}
+document.getElementById("pdf").onclick=()=>{
+ syncNow();
+ const report=document.getElementById("printReport");report.innerHTML=buildReport();report.classList.remove("hidden");
+ document.getElementById("intro").classList.add("hidden");document.getElementById("work").classList.add("hidden");
+ setTimeout(()=>{window.print();report.classList.add("hidden");document.getElementById("work").classList.remove("hidden")},150);
+};
+</script>
+</body>
+</html>
