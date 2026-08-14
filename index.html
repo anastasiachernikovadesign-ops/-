@@ -76,6 +76,7 @@
       <div class="actions no-print">
         <button id="prev" class="secondary">Назад</button>
         <button id="done" class="secondary">Отметить выполненным</button>
+        <button id="pdfMid" class="secondary" title="Откроется окно печати — выберите «Сохранить как PDF»" type="button">Скачать PDF</button>
         <button id="next" class="primary">Следующий шаг</button>
       </div>
       <p id="saved" class="muted no-print"></p>
@@ -278,12 +279,14 @@ function buildReport(){
  return h;
 }
 function qa(q,a){return `<div class="question"><b>${esc(q)}</b><p style="white-space:pre-wrap">${esc(a)}</p></div>`}
-document.getElementById("pdf").onclick=()=>{
+function downloadPdf(){
  syncNow();
  const report=document.getElementById("printReport");report.innerHTML=buildReport();report.classList.remove("hidden");
  document.getElementById("intro").classList.add("hidden");document.getElementById("work").classList.add("hidden");
  setTimeout(()=>{window.print();report.classList.add("hidden");document.getElementById("work").classList.remove("hidden")},150);
-};
+}
+document.getElementById("pdf").onclick=downloadPdf;
+document.getElementById("pdfMid").onclick=downloadPdf;
 </script>
 </body>
 </html>
